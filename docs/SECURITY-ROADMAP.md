@@ -62,3 +62,9 @@ This review inspected the default branch's root inventory, README and Compose de
 
 ## Review scope update
 This pass inspected `server/src/server.js`, Android `SyncClient.kt` and `UpdateManager.kt`, Android CI, PRD/architecture and the existing security roadmap. It did not execute tests, scan dependency advisories, validate the live host firewall, or perform penetration testing.
+
+## Additional project-specific assurance tasks retained from the prior security checklist
+- **ANPR accuracy:** validate plate recognition on representative Indian plate formats, lighting, angles, weather and motion; do not use OCR alone for unattended barrier enforcement.
+- **Offline durability:** test local queue persistence, duplicate suppression, retry ordering, clock skew and replay after reconnection.
+- **Privacy:** define registration-plate data purpose, minimization, access logging, retention and deletion with the data owner.
+- **Production update gate:** retain signed release metadata, trusted APK signer verification and anti-rollback as release blockers.
