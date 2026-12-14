@@ -94,3 +94,8 @@ Carry-forward findings from the repository-wide audit; deeper route and Android 
 | PARK-SEC-002 | Medium | Update flow uses SHA-256 integrity checks, but a digest alone does not authenticate the release publisher. | Verify APK signer identity and signed release metadata; reject unsigned/untrusted artifacts and test tamper cases. | OPEN |
 
 Do not infer that every API route is exploitable from port exposure alone. Keep production deployment blocked until the actual endpoint controls and update trust chain are verified.
+
+
+## Security tracking
+
+The canonical security findings and source-review evidence are maintained in [SECURITY-ROADMAP.md](SECURITY-ROADMAP.md). Do not create a second independent security register.
