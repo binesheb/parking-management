@@ -82,3 +82,15 @@ Documentation-only improvements may proceed. Production, credentials, personal d
 | Date | Result |
 |---|---|
 | 2026-12-14 | Standard roadmap baseline created; project-specific status NOT ASSESSED pending evidence-based review |
+
+
+## 12. Known security findings
+
+Carry-forward findings from the repository-wide audit; deeper route and Android updater review remains pending.
+
+| ID | Severity | Finding | Required verification | Status |
+|---|---|---|---|---|
+| PARK-SEC-001 | High | Compose publishes API port 8080 on all host interfaces; README describes HTTP device synchronization. | Inspect every route; device authentication/authorization, TLS, revocation, network restriction and rate-limit tests. | OPEN |
+| PARK-SEC-002 | Medium | Update flow uses SHA-256 integrity checks, but a digest alone does not authenticate the release publisher. | Verify APK signer identity and signed release metadata; reject unsigned/untrusted artifacts and test tamper cases. | OPEN |
+
+Do not infer that every API route is exploitable from port exposure alone. Keep production deployment blocked until the actual endpoint controls and update trust chain are verified.
