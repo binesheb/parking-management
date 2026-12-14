@@ -28,3 +28,37 @@ Scope: repository default branch, README and Compose deployment declaration. Sou
 
 ## Review limitations
 This review inspected the default branch's root inventory, README and Compose declaration. It did not inspect server routes, Android source, update verifier implementation, dependency advisories, CI workflows, or live infrastructure. Findings are preliminary and not a penetration-test result.
+
+
+## Source-level findings added — 2026-12-14
+
+### PARK-SEC-003 — High — unauthenticated event and vehicle APIs
+- **Status:** OPEN
+- **Confidence:** High
+- **Evidence:** `server/src/server.js` lines 35–47 defines event ingestion, event listing, status and vehicle-history routes without authentication or authorization middleware. The service listens on `0.0.0.0` at line 49. `docker-compose.yml` publishes the API port without a host-IP restriction (service `api`).
+- **Impact / assets:** Any client able to reach the API can submit fabricated vehicle events and read registration-plate/event history. This undermines occupancy state and exposes vehicle movement data.
+- **Mapping:** CWE-306, CWE-862; OWASP ASVS 5.0 V4 Access Control and V13 API/Web Service.
+- **Remediation:** Implement per-device identity and scoped authorization for event ingestion; separate operator/admin authorization for reads; use TLS or a trusted private overlay; rate-limit and audit; bind behind a controlled boundary; document device enrollment/revocation.
+- **Verification:** unauthenticated reads and writes return 401/403; device A cannot impersonate device B or submit disallowed event roles; revoked credentials fail; operator read access is audited; TLS and network boundary tests pass.
+- **Residual risk:** Vehicle-event integrity and privacy remain exposed while API is reachable without auth.
+
+### PARK-SEC-004 — Medium — Android sync permits non-TLS endpoints
+- **Status:** OPEN
+- **Confidence:** High
+- **Evidence:** `app/src/main/java/com/binesheb/parking/SyncClient.kt` constructs a URL from the configurable endpoint and posts plate/event data without requiring HTTPS or authenticating the server/device.
+- **Impact / assets:** Vehicle plate and movement events may be intercepted or modified when an operator configures an HTTP endpoint or an untrusted network path.
+- **Mapping:** CWE-319; OWASP ASVS V9 Communications.
+- **Remediation:** Reject non-HTTPS production endpoints; validate trust anchors/hostname; authenticate devices with revocable credentials or mutual TLS; make development-only HTTP explicit and disabled in release builds.
+- **Verification:** release build rejects HTTP endpoints; invalid certificates and untrusted hosts fail closed; approved TLS endpoint accepts events; packet capture confirms encrypted transport.
+
+### PARK-SEC-005 — Medium — checksum-only update authenticity
+- **Status:** OPEN
+- **Confidence:** High
+- **Evidence:** `app/src/main/java/com/binesheb/parking/UpdateManager.kt` validates a SHA-256 value obtained from the same remote manifest source and then compares the downloaded APK digest. It does not independently verify a trusted publisher signature/signer identity in this code path.
+- **Impact / assets:** Compromise of the manifest/source can replace both APK and checksum. Hash equality alone does not authenticate the publisher.
+- **Mapping:** CWE-494; SLSA provenance and artifact-signing practices.
+- **Remediation:** Require a signed manifest or independently pinned signing identity; verify APK signer certificate against a protected expected identity; enforce version/anti-rollback policy; keep unattended production update disabled until verified.
+- **Verification:** tampered APK, modified manifest, unknown signer and downgrade tests fail closed; trusted signed release passes.
+
+## Review scope update
+This pass inspected `server/src/server.js`, Android `SyncClient.kt` and `UpdateManager.kt`, Android CI, PRD/architecture and the existing security roadmap. It did not execute tests, scan dependency advisories, validate the live host firewall, or perform penetration testing.
