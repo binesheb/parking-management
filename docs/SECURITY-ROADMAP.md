@@ -75,3 +75,52 @@ This pass inspected `server/src/server.js`, Android `SyncClient.kt` and `UpdateM
 - **Offline durability:** test local queue persistence, duplicate suppression, retry ordering, clock skew and replay after reconnection.
 - **Privacy:** define registration-plate data purpose, minimization, access logging, retention and deletion with the data owner.
 - **Production update gate:** retain signed release metadata, trusted APK signer verification and anti-rollback as release blockers.
+
+
+## Source re-assessment — 2026-12-15
+
+Scope: current default-branch source retrieved for `server/src/server.js`, `app/src/main/java/com/binesheb/parking/SyncClient.kt`, `app/src/main/java/com/binesheb/parking/UpdateManager.kt`, `.github/workflows/android-ci.yml`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `docker-compose.yml`, `server/package.json`, and `server/test/server.test.js`. PRD, architecture, OTA and development documents were also retrieved. No code was changed and no tests or scans were executed.
+
+### PARK-SEC-003 — High — unauthenticated event and vehicle APIs (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `server/src/server.js`, route declarations for `POST /api/v1/events`, `GET /api/v1/events`, `GET /api/v1/status`, and `GET /api/v1/vehicles/:plate`; none attaches an authentication or authorization pre-handler. The event handler accepts caller-supplied `deviceRole` and `eventType` from the request body and validates only that each belongs to the allowed vocabulary; it does not bind the two values to an authenticated device identity. The server listens on `0.0.0.0`; `docker-compose.yml` publishes `8080:8080`.
+- **Impact / assets:** reachable clients can fabricate vehicle movement events and read registration-plate/event history; they can claim any permitted lane role. This threatens occupancy correctness and exposes movement data.
+- **Mapping:** CWE-306, CWE-862, CWE-345; OWASP ASVS 5.0 V4 Access Control, V13 API and Web Service.
+- **Remediation:** establish device enrollment and revocable device credentials; authenticate every write; authorize event type and lane role against server-side device registration; separately authorize operator reads; require TLS or a private authenticated overlay; rate-limit, audit and define retention.
+- **Verification:** unauthenticated reads/writes fail; device A cannot claim device B or a disallowed lane; revoked credentials fail; operator access is scoped and audited; replay/duplicate tests remain idempotent.
+- **Residual risk:** high until API identity and access control are implemented and tested.
+
+### PARK-SEC-004 — Medium — sync client does not enforce HTTPS (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `app/src/main/java/com/binesheb/parking/SyncClient.kt`, `post(endpoint, event)` constructs a URL from the stored endpoint and opens an `HttpURLConnection` without checking scheme/host or configuring an explicit trusted transport policy. README's Android setup example uses an `http://` LAN URL. The manifest does not explicitly enable cleartext traffic; Android platform policy may block cleartext by default for this target, but that is not a substitute for an application-level production endpoint policy.
+- **Impact / assets:** if cleartext is permitted by device/network configuration, plate and movement events can be observed or modified in transit; endpoint misconfiguration may route sensitive events to an untrusted host.
+- **Mapping:** CWE-319; OWASP ASVS V9 Communications.
+- **Remediation:** require HTTPS in production builds and validate endpoint host policy; use a managed private CA or mutual TLS where appropriate; make any local development exception explicit, debug-only and impossible in release.
+- **Verification:** release build rejects HTTP and unexpected hosts; invalid certificates fail closed; approved TLS sync succeeds; packet capture shows no cleartext plate/event data.
+- **Residual risk:** medium until release-build enforcement and transport tests exist.
+
+### PARK-SEC-005 — Medium — update integrity is not independent publisher authentication (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `app/src/main/java/com/binesheb/parking/UpdateManager.kt` retrieves the manifest from mutable `main`, then downloads a release APK and compares SHA-256 against the manifest value. The client does not independently verify a signed manifest or pin/compare the expected APK signer certificate. HTTPS and hash equality protect transport/integrity relative to the fetched manifest, but do not independently authenticate the publisher if the manifest source is compromised. The Android package installer applies platform package-signature rules; this code does not make the expected signer identity an explicit pre-install gate.
+- **Impact / assets:** compromise of the update source could replace both manifest and APK digest; a release trust-chain compromise could target deployed devices.
+- **Mapping:** CWE-494, CWE-345; SLSA provenance and artifact-authentication practices; Android app-signing guidance.
+- **Remediation:** sign release metadata with a separately protected key or pin the expected signing certificate/public-key identity in the app; verify before installer launch; enforce monotonic version/anti-rollback; protect release branch/tag policy; keep unattended production updates disabled until verified.
+- **Verification:** tampered APK, modified manifest, unknown signer, invalid signature and downgrade fail closed; trusted signed release succeeds; trust-key rotation has a documented recovery process.
+- **Residual risk:** high for unattended updates until independent publisher authentication is implemented.
+
+### CI and test evidence refresh
+- `.github/workflows/android-ci.yml` uses SHA-pinned actions and global `contents: read`; the tag-only release job elevates to `contents: write`, signs the release APK using GitHub secrets, verifies the APK signature with `jarsigner -verify -strict`, computes SHA-256 and publishes an update manifest to `main`. The workflow checks that the release tag commit is an ancestor of `origin/main`. These are positive controls, but the workflow does not show an explicit SBOM, SLSA provenance attestation, dependency/SCA scan, secret scan, license report or independent manifest signature.
+- `server/package.json` declares Fastify 5.10.0 and `node --test`; `server/test/server.test.js` contains five lightweight unit assertions, not route-level authorization or persistence integration tests.
+- `server/package-lock.json` was not found at the checked path. The workflow runs `npm install --package-lock-only` before `npm ci`, so dependency resolution is not demonstrably locked to a committed lockfile at the inspected path.
+- No test, build, SCA, secret scan, SBOM generation, APK signing run, deployment or live network test was executed in this review.
+
+### Additional release-gate task
+- **PARK-SEC-006 — Medium — backend dependency lockfile and supply-chain evidence missing at inspected path**
+  - **Status:** OPEN; **confidence:** High for missing checked path, not a claim of vulnerable dependencies.
+  - **Evidence:** `server/package.json` exists; retrieval of `server/package-lock.json` returned NOT_FOUND. CI creates/updates a lockfile during workflow execution before `npm ci`.
+  - **Impact:** dependency resolution may vary over time and the reviewed source tree does not provide a committed lockfile for reproducible backend installs.
+  - **Mapping:** NIST SSDF PW.4/PW.6; SLSA build dependency/provenance practices.
+  - **Remediation:** generate and commit a reviewed lockfile, use `npm ci` without mutating dependency metadata, add SCA/license reporting and retain an SBOM.
+  - **Verification:** clean checkout installs deterministically with `npm ci`; lockfile is current; SCA/license reports are archived; no unexpected dependency drift.
+  - **Residual risk:** dependency integrity/reproducibility remains unverified.
+
