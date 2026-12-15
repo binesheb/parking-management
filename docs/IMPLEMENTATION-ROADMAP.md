@@ -99,3 +99,28 @@ Do not infer that every API route is exploitable from port exposure alone. Keep 
 ## Security tracking
 
 The canonical security findings and source-review evidence are maintained in [SECURITY-ROADMAP.md](SECURITY-ROADMAP.md). Do not create a second independent security register.
+
+
+## Evidence refresh — 2026-12-15
+
+### Scope inspected
+Current default-branch evidence: README, `docs/PRD-ANPR.md`, `docs/ARCHITECTURE-ANPR.md`, `docs/OTA.md`, `docs/DEVELOPMENT.md`, `docs/DEVICE-PROTOCOL.md`, `docs/HARDWARE.md`, `docs/LOCAL-ANDROID-SERVER.md`, both canonical roadmaps, `server/src/server.js`, `server/package.json`, `server/test/server.test.js`, Android `SyncClient.kt` and `UpdateManager.kt`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `docker-compose.yml`, and `.github/workflows/android-ci.yml`.
+
+### Requirements/implementation reconciliation
+- PRD production gates include device identity, authenticated TLS API, retention and audit logging. Current API routes have no visible authentication/authorization; see PARK-SEC-003.
+- Android sync does not explicitly enforce HTTPS; see PARK-SEC-004. Platform cleartext defaults are not an adequate substitute for an explicit release policy.
+- Update client validates a digest from a manifest fetched from mutable `main` but does not independently authenticate publisher metadata or pin the expected APK signer; see PARK-SEC-005.
+- Backend tests contain five basic assertions and do not exercise routes, authentication, SQLite persistence, replay, rate limiting or retention.
+- CI uses SHA-pinned actions and read-only default permissions; the tag-only release job uses write permission and protected signing secrets. No explicit SCA, secret scanning, SBOM or provenance attestation was evidenced in the inspected workflow.
+- `server/package-lock.json` was not found at the checked path; CI generates a lockfile before `npm ci`. See PARK-SEC-006.
+- Compose publishes API port 8080 on all host interfaces and persists SQLite in a named volume. Live firewall/proxy/TLS and backup configuration were not inspected.
+
+### Priority order
+1. **P0 / PARK-SEC-003:** device identity, lane-scoped write authorization and operator read authorization.
+2. **P0 / PARK-SEC-005:** independent update publisher authentication and anti-rollback.
+3. **P1 / PARK-SEC-004:** HTTPS-only production sync and host trust policy.
+4. **P1 / PARK-SEC-006:** committed backend lockfile, SCA, license and SBOM evidence.
+5. **P1 / OPS-001:** host firewall/proxy boundary and SQLite backup/restore rehearsal.
+6. **P2 / QA-001:** route integration, offline queue, duplicate/replay, clock-skew and device authorization tests.
+
+Owners are unassigned. No finding is VERIFIED. No code or infrastructure change was made; no tests or scanners were run.
