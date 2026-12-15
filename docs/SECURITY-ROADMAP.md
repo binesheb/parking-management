@@ -124,3 +124,47 @@ Scope: current default-branch source retrieved for `server/src/server.js`, `app/
   - **Verification:** clean checkout installs deterministically with `npm ci`; lockfile is current; SCA/license reports are archived; no unexpected dependency drift.
   - **Residual risk:** dependency integrity/reproducibility remains unverified.
 
+
+
+## Source re-assessment — 2026-12-15
+
+Reviewed current default-branch files: `server/src/server.js`, `SyncClient.kt`, `UpdateManager.kt`, `.github/workflows/android-ci.yml`, `app/build.gradle.kts`, `AndroidManifest.xml`, `docker-compose.yml`, `server/package.json`, and `server/test/server.test.js`, plus README, PRD, architecture, OTA and development documentation. No code was changed; no tests or scans were run.
+
+### PARK-SEC-003 — High — unauthenticated API (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `server/src/server.js`: `POST /api/v1/events`, `GET /api/v1/events`, `GET /api/v1/status`, and `GET /api/v1/vehicles/:plate` have no visible authentication or authorization pre-handler. The write handler accepts caller-supplied `deviceRole` and `eventType`, checking only that each belongs to an allowed vocabulary; it does not bind either to an authenticated device. The server listens on `0.0.0.0`; `docker-compose.yml` publishes `8080:8080`.
+- **Impact:** reachable clients can fabricate vehicle events and read plate/event history, claiming any permitted lane role.
+- **Mapping:** CWE-306, CWE-862, CWE-345; OWASP ASVS 5.0 V4 and V13.
+- **Remediation:** enroll devices with revocable identities; authenticate writes; authorize lane role against server-side registration; separately authorize operator reads; require TLS/private authenticated overlay; rate-limit, audit and define retention.
+- **Verification:** anonymous reads/writes fail; device A cannot claim device B; revoked credentials fail; operator reads are scoped/audited; replay tests remain idempotent.
+- **Residual risk:** high until identity and access control are implemented and tested.
+
+### PARK-SEC-004 — Medium — production sync transport not explicitly constrained to HTTPS (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `app/src/main/java/com/binesheb/parking/SyncClient.kt` builds a URL from the stored endpoint and opens `HttpURLConnection` without application-level scheme/host validation. README gives an `http://` LAN example. The manifest does not explicitly enable cleartext; Android platform defaults may block it, but that is not an explicit production policy.
+- **Impact:** if cleartext is permitted by device configuration, plate and movement events can be observed or modified in transit.
+- **Mapping:** CWE-319; OWASP ASVS V9.
+- **Remediation:** enforce HTTPS and approved hosts in release builds; use managed trust anchors or mutual TLS; allow local HTTP only in explicit debug builds.
+- **Verification:** release rejects HTTP/unapproved hosts; invalid certificates fail closed; approved TLS sync succeeds; packet capture shows no cleartext events.
+- **Residual risk:** medium until release enforcement and transport tests exist.
+
+### PARK-SEC-005 — Medium — update hash does not independently authenticate publisher (reconfirmed)
+- **Status:** OPEN; **confidence:** High.
+- **Evidence:** `UpdateManager.kt` fetches a manifest from mutable `main`, downloads a release APK and compares its SHA-256 with the manifest. The client does not independently verify a signed manifest or pin the expected APK signer identity. Android package-installer signature rules still apply, but this code has no explicit expected-signer pre-install gate.
+- **Impact:** compromise of the manifest source could replace both the APK and its digest.
+- **Mapping:** CWE-494, CWE-345; SLSA artifact-authentication practices; Android app-signing guidance.
+- **Remediation:** sign release metadata with a separately protected key or pin expected signing identity; verify before installer launch; enforce monotonic version/anti-rollback; protect release tags.
+- **Verification:** altered manifest/APK, unknown signer, invalid signature and downgrade fail closed; trusted release succeeds.
+- **Residual risk:** high for unattended updates until publisher authentication is independent.
+
+### PARK-SEC-006 — Medium — backend dependency lockfile absent at checked path
+- **Status:** OPEN; **confidence:** High for the checked path only.
+- **Evidence:** `server/package.json` declares Fastify 5.10.0 and `node --test`; retrieval of `server/package-lock.json` returned NOT_FOUND. CI runs `npm install --package-lock-only` before `npm ci`, generating dependency metadata during the workflow.
+- **Impact:** backend dependency resolution is not demonstrably pinned by a committed lockfile; reproducibility and dependency review are weakened. This is not evidence of a known vulnerable dependency.
+- **Mapping:** NIST SSDF PW.4/PW.6; SLSA dependency/provenance practices.
+- **Remediation:** commit a reviewed lockfile; use `npm ci` without mutating dependency metadata; add SCA, license reporting and SBOM.
+- **Verification:** clean checkout installs deterministically; lockfile is current; SCA/license reports and SBOM are retained.
+- **Residual risk:** dependency integrity/reproducibility remains unverified.
+
+### CI and test evidence
+`.github/workflows/android-ci.yml` uses SHA-pinned actions and global `contents: read`; the tag-only release job elevates to `contents: write`, signs the production APK using GitHub secrets, runs `jarsigner -verify -strict`, computes SHA-256 and publishes a manifest to `main`. It verifies that the tag commit is an ancestor of `origin/main`. Positive controls noted; no explicit SCA, secret scan, license report, SBOM or provenance attestation appears in this workflow. `server/test/server.test.js` contains five lightweight assertions, not route/auth/SQLite integration tests. No build, test, scan, signing run, deployment or live network test was executed.
