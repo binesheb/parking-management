@@ -124,3 +124,32 @@ Current default-branch evidence: README, `docs/PRD-ANPR.md`, `docs/ARCHITECTURE-
 6. **P2 / QA-001:** route integration, offline queue, duplicate/replay, clock-skew and device authorization tests.
 
 Owners are unassigned. No finding is VERIFIED. No code or infrastructure change was made; no tests or scanners were run.
+
+
+## Evidence refresh — 2026-12-16
+
+### Scope and project-specific state
+Fresh default-branch recursive tree retrieved without truncation. Inspected PRD/ANPR, architecture, device protocol, OTA, README, Android manifest/build, Android sync and updater, SQLite event store, ESP32 firmware, Fastify API/tests, Docker/Compose, Mosquitto example, update script, CI and both canonical roadmaps.
+
+Project scope evidenced by repository: Android CameraX/ML Kit ANPR lane clients with local SQLite outbox, Fastify/SQLite event API, ESP32 master/setup firmware, MQTT example communication artifacts, and signed Android release workflow. Production deployment and hardware/site configuration remain unverified.
+
+### Findings and task traceability
+- **PARK-SEC-003 / P0:** API device identity and role-scoped authorization. Server routes remain unauthenticated in inspected source.
+- **PARK-SEC-007 / P0:** replace shared ESP32 setup password; authenticate provisioning/configuration and master state/action endpoints; establish secure physical reset and enrollment.
+- **PARK-SEC-005 / P0:** independent Android/firmware publisher authentication, anti-rollback and trusted release metadata.
+- **PARK-SEC-004 / P1:** enforce HTTPS and approved endpoint policy in production Android builds.
+- **PARK-SEC-006 / P1:** commit backend lockfile; add SCA/license/SBOM evidence.
+- **PARK-GOV-001 / P1:** reconcile client-role/device-protocol documentation with implemented firmware; either implement authenticated client registration/sync or disable unsupported role.
+- **OPS-001 / P1:** inspect actual host firewall/proxy, restrict API network exposure and rehearse SQLite backup/restore.
+- **QA-001 / P2:** add API integration/authorization, device provisioning, firmware route, offline queue, replay, clock-skew, OTA tamper/rollback and recovery tests.
+
+### Release gates
+Production remains blocked until API and device endpoints enforce authenticated identity and least privilege; Android production sync enforces trusted TLS; update publisher identity and anti-rollback are verified; vehicle-plate data retention/access controls are approved; and backup/restore plus negative authorization tests pass. ANPR must not independently actuate barriers until representative Indian plate accuracy and fail-safe human/physical controls are validated.
+
+### Delivery/operations ownership
+Owners remain UNASSIGNED; no dates or delivery commitments inferred. Dependencies: device enrollment and key lifecycle precede device authorization; API identity precedes production sync; signing trust precedes unattended updates; persistent data policy precedes production retention and backup gates.
+
+### Review log
+| Date | Result |
+|---|---|
+| 2026-12-16 | Full tree refreshed; firmware setup/master API authentication gap and firmware client-role traceability gap recorded; existing API, TLS, update and lockfile findings remain open. No code or infrastructure changes; no tests/scans/device validation executed. |
