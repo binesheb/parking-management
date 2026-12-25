@@ -14,7 +14,7 @@ From a clean checkout on `main`:
 ./scripts/update.sh
 ```
 
-The updater refuses to run when local changes are present, the current branch is not `main`, or local history has diverged from `origin/main`. It fetches only `origin/main`, performs a fast-forward-only update, then runs the dependency/bootstrap validation.
+The updater refuses to run when local changes are present, the current branch is not `main`, or local history has diverged from `origin/main`. It fetches only `origin/main`, performs a fast-forward-only update, then runs the dependency/bootstrap validation. A failed build attempts to return to the previous source revision without discarding new local changes. Rebuild the restored source before use; the updater never flashes devices.
 
 For the initial validation of a checkout:
 
