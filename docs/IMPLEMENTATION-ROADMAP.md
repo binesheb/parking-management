@@ -182,3 +182,5 @@ Record build and test commands/results, SAST/SCA/secret/license scan outputs, ap
 DEPLOY-UPDATE-001: updater now rejects all nonignored local changes, validates canonical Git origin, rolls back source safely on failed firmware build, reports build recovery separately (no hardware flash). Shell syntax passed; PlatformIO install/build and hardware not verified.
 
 Status: FIXED—UNVERIFIED for runtime/code items until the acceptance tests pass; documentation changes and static checks only verified. Reviewer: automated maintenance. No production execution or destructive operations.
+
+Verification evidence, 2026-12-25, code revision `1748f855cfcb44d8de69b82cc8907d0452653b11`: Exact-code [CI #100](https://github.com/binesheb/parking-management/actions/runs/51782576433) PASS. Bash syntax verified; CI is the existing Android/firmware project workflow, not execution of every updater branch. Source rollback and on-device testing remain pending; no release or firmware deployment initiated.
