@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- Accept the four Android ANPR device-role codes in the API and reject incompatible role/event pairs; retain matching legacy role values. Add server route regression tests.
+
 - Use an AppCompat-compatible theme for `MainActivity`.
 
 ## 0.1.1

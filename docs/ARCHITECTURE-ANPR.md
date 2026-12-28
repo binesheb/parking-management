@@ -6,6 +6,8 @@ Each phone is an independent edge device. CameraX supplies frames to ML Kit text
 
 Events are written to SQLite first. If a server URL is configured, the event is POSTed to `/api/v1/events`. The central service persists the event and derives state from the ordered event stream.
 
+The API accepts the Android event envelope `{eventId, plate, eventType, timestamp, deviceRole}`. Role codes are distinct from event names: `ENTRY_GATE → COMPOUND_IN`, `EXIT_GATE → COMPOUND_OUT`, `PARKING_ENTRY → PARKING_IN`, `PARKING_EXIT → PARKING_OUT`. Matching legacy event-name roles remain accepted for compatibility. A mismatched or unknown role is rejected. This is validation of the payload vocabulary, not authentication of the sending device.
+
 ## State model
 
 `COMPOUND_IN` sets compound presence true; `COMPOUND_OUT` sets it false. `PARKING_IN` sets parking presence true; `PARKING_OUT` sets it false. A vehicle can therefore be inside the compound without being in parking, or inside both.

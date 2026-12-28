@@ -184,3 +184,7 @@ DEPLOY-UPDATE-001: updater now rejects all nonignored local changes, validates c
 Status: FIXED—UNVERIFIED for runtime/code items until the acceptance tests pass; documentation changes and static checks only verified. Reviewer: automated maintenance. No production execution or destructive operations.
 
 Verification evidence, 2026-12-25, code revision `1748f855cfcb44d8de69b82cc8907d0452653b11`: Exact-code [CI #100](https://github.com/binesheb/parking-management/actions/runs/51782576433) PASS. Bash syntax verified; CI is the existing Android/firmware project workflow, not execution of every updater branch. Source rollback and on-device testing remain pending; no release or firmware deployment initiated.
+
+## ANPR sync contract repair — 2026-12-28
+
+PARK-ANPR-SYNC-001: Android `MainActivity.kt` stores `DeviceRole.code` and `SyncClient.kt` posts it in the event envelope. The server instead allowed only event-type strings for deviceRole, causing valid Android traffic to return 400 and stop the retry queue. Align validation with Domain.kt's four role/event mappings, preserve matching legacy event-name role values, reject mismatches, and isolate server construction for in-memory Fastify route tests without starting a listener. No change to client event storage, occupancy policy, release workflow, authentication or device enrollment. This does not close PARK-SEC-003: a caller-supplied role is not an authenticated identity. CI route tests and target Android device sync remain the acceptance gates.

@@ -17,7 +17,7 @@ Know which vehicles entered the compound, which left, which are currently in the
 - Indian-style registration plate normalization.
 - Duplicate suppression through repeated recognition stability and time cooldown.
 - Offline local event storage.
-- Configurable central API synchronization.
+- Configurable central API synchronization. The central API must accept all four Android device-role codes only with their matching event type and preserve compatible legacy event-name roles.
 - Vehicle history endpoint.
 - Live dashboard with counts and event log.
 - Versioned Android releases and update manifest.
