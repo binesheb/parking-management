@@ -38,8 +38,15 @@ export function buildServer({ dbPath = resolve(process.env.DB_PATH ?? './data/pa
     const b = request.body ?? {}; const eventId = String(b.eventId ?? ''); const plate = normalize(b.plate);
     const eventType = String(b.eventType ?? ''); const deviceRole = String(b.deviceRole ?? ''); const timestamp = Number(b.timestamp);
     if (!eventId || !validPlate(plate) || !roleMatchesEvent(deviceRole, eventType) || !Number.isFinite(timestamp)) return reply.code(400).send({ error: 'invalid_event' });
-    const existing = db.prepare('SELECT id FROM events WHERE event_id=?').get(eventId);
-    if (existing) return reply.code(200).send({ id: Number(existing.id), eventId, duplicate: true });
+    const existing = db.prepare('SELECT id,plate,event_type,timestamp,device_role FROM events WHERE event_id=?').get(eventId);
+    if (existing) {
+      // A retry may use a compatible legacy role alias, but must represent the same event.
+      // A conflicting ID is not an acknowledgement: the Android queue must retain it for review.
+      const sameEvent = existing.plate === plate && existing.event_type === eventType &&
+        Number(existing.timestamp) === timestamp && roleMatchesEvent(existing.device_role, eventType);
+      if (!sameEvent) return reply.code(409).send({ error: 'event_id_conflict' });
+      return reply.code(200).send({ id: Number(existing.id), eventId, duplicate: true });
+    }
     if (eventType === 'PARKING_IN' && CAPACITY > 0 && state().occupied >= CAPACITY) return reply.code(409).send({ error: 'parking_full', capacity: CAPACITY });
     const r = db.prepare('INSERT INTO events(event_id,plate,event_type,timestamp,device_role,created_at) VALUES(?,?,?,?,?,?)').run(eventId, plate, eventType, timestamp, deviceRole, Date.now());
     return reply.code(201).send({ id: Number(r.lastInsertRowid), eventId, plate, eventType, timestamp, deviceRole });
