@@ -66,3 +66,26 @@ test('same-event retries are acknowledged but conflicting event IDs never mutate
   assert.equal(state.insideCompound, 1);
   assert.equal(state.occupied, 0);
 });
+
+test('event list validates malformed limits and preserves bounded integer queries', async (t) => {
+  const app = buildServer({ dbPath: ':memory:', logger: false });
+  t.after(() => app.close());
+  for (let i = 1; i <= 3; i++) {
+    const response = await app.inject({ method: 'POST', url: '/api/v1/events', payload: {
+      eventId: 'list-' + i, plate: 'KL07AB1234', eventType: 'COMPOUND_IN',
+      deviceRole: 'ENTRY_GATE', timestamp: i,
+    } });
+    assert.equal(response.statusCode, 201);
+  }
+  for (const query of ['abc', '1.5', '', '%20', 'Infinity', '9007199254740992', '1&limit=2']) {
+    const invalid = await app.inject({ method: 'GET', url: '/api/v1/events?limit=' + query });
+    assert.equal(invalid.statusCode, 400, query);
+    assert.deepEqual(invalid.json(), { error: 'invalid_limit' });
+  }
+  for (const [query, expected] of [['', [3, 2, 1]], ['?limit=2', [3, 2]], ['?limit=0', [3]],
+    ['?limit=-1', [3]], ['?limit=1001', [3, 2, 1]]]) {
+    const response = await app.inject({ method: 'GET', url: '/api/v1/events' + query });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json().map(e => e.timestamp), expected);
+  }
+});

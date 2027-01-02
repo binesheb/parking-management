@@ -51,7 +51,13 @@ export function buildServer({ dbPath = resolve(process.env.DB_PATH ?? './data/pa
     const r = db.prepare('INSERT INTO events(event_id,plate,event_type,timestamp,device_role,created_at) VALUES(?,?,?,?,?,?)').run(eventId, plate, eventType, timestamp, deviceRole, Date.now());
     return reply.code(201).send({ id: Number(r.lastInsertRowid), eventId, plate, eventType, timestamp, deviceRole });
   });
-  app.get('/api/v1/events', async (request) => { const limit = Math.min(Math.max(Number(request.query?.limit ?? 100), 1), 1000); return db.prepare('SELECT id,event_id AS eventId,plate,event_type AS eventType,timestamp,device_role AS deviceRole FROM events ORDER BY timestamp DESC LIMIT ?').all(limit); });
+  app.get('/api/v1/events', async (request, reply) => {
+    const raw = request.query?.limit ?? '100';
+    const requested = typeof raw === 'string' && /^-?\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isSafeInteger(requested)) return reply.code(400).send({ error: 'invalid_limit' });
+    const limit = Math.min(Math.max(requested, 1), 1000);
+    return db.prepare('SELECT id,event_id AS eventId,plate,event_type AS eventType,timestamp,device_role AS deviceRole FROM events ORDER BY timestamp DESC LIMIT ?').all(limit);
+  });
   app.get('/api/v1/status', async () => state());
   app.get('/api/v1/vehicles/:plate', async (request, reply) => { const plate = normalize(request.params.plate); const result = state().vehicles.find(v => v.plate === plate); if (!result) return reply.code(404).send({ error: 'not_found' }); return { ...result, events: db.prepare('SELECT id,event_id AS eventId,plate,event_type AS eventType,timestamp,device_role AS deviceRole FROM events WHERE plate=? ORDER BY timestamp ASC').all(plate) }; });
 
